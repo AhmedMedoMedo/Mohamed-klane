@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { WithdrawalLog } from '../firebase';
-import { formatMoney } from '../utils/formatters';
+import { formatMoney, formatArabicDateTime, parseTimestamp } from '../utils/formatters';
 
 interface SalesLogSectionProps {
   logs: WithdrawalLog[];
@@ -130,7 +130,17 @@ export const SalesLogSection: React.FC<SalesLogSectionProps> = ({
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
                         <i className="fa-regular fa-clock text-[10px]"></i>
-                        {log.timestamp}
+                        {(() => {
+                          const rawLog = log as WithdrawalLog & { date?: any };
+                          const tsMs =
+                            parseTimestamp(rawLog.createdAt) ||
+                            parseTimestamp(rawLog.date) ||
+                            parseTimestamp(rawLog.timestamp) ||
+                            (rawLog.id?.startsWith('log_')
+                              ? parseTimestamp(rawLog.id.split('_')[1])
+                              : 0);
+                          return tsMs ? formatArabicDateTime(tsMs) : (rawLog.timestamp || 'غير محدد');
+                        })()}
                       </span>
                     </div>
                   </div>

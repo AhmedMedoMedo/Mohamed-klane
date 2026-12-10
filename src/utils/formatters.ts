@@ -63,17 +63,31 @@ export function normalizeArabic(text: string): string {
  */
 export function parseTimestamp(val: any): number {
   if (!val) return 0;
-  if (typeof val === 'number') return val;
+  if (typeof val === 'number') return isFinite(val) ? val : 0;
+  if (val instanceof Date) return isNaN(val.getTime()) ? 0 : val.getTime();
+  if (typeof val?.toDate === 'function') {
+    const d = val.toDate();
+    return d instanceof Date && !isNaN(d.getTime()) ? d.getTime() : 0;
+  }
   if (typeof val?.toMillis === 'function') return val.toMillis();
   if (typeof val?.seconds === 'number') return val.seconds * 1000;
-  if (val instanceof Date) return val.getTime();
-  const parsed = Date.parse(val);
-  return isNaN(parsed) ? 0 : parsed;
+  if (typeof val?._seconds === 'number') return val._seconds * 1000;
+  if (typeof val === 'string') {
+    const trimmed = val.trim();
+    if (!trimmed) return 0;
+    if (/^\d{10,13}$/.test(trimmed)) {
+      const num = Number(trimmed);
+      return trimmed.length === 10 ? num * 1000 : num;
+    }
+    const parsed = Date.parse(trimmed);
+    return isNaN(parsed) ? 0 : parsed;
+  }
+  return 0;
 }
 
 /**
  * تنسيق التاريخ والوقت باللغة العربية مع توضيح اليوم أو أمس إن وجد
- * مثال: "اليوم 03:15 م" أو "أمس 11:20 ص" أو "3 نوفمبر 2026 - 02:40 م"
+ * مثال: "اليوم - ٠٣:١٥ م" أو "أمس - ١١:٢٠ ص" أو "١٥ نوفمبر ٢٠٢٦ - ٠٢:٤٠ م"
  */
 export function formatArabicDateTime(val: any): string {
   const ms = parseTimestamp(val);
@@ -100,15 +114,15 @@ export function formatArabicDateTime(val: any): string {
     });
 
     if (isToday) {
-      return `اليوم ${timeStr}`;
+      return `اليوم - ${timeStr}`;
     }
     if (isYesterday) {
-      return `أمس ${timeStr}`;
+      return `أمس - ${timeStr}`;
     }
 
     const dateStr = date.toLocaleDateString('ar-EG', {
       year: 'numeric',
-      month: 'short',
+      month: 'long',
       day: 'numeric',
     });
 
